@@ -1,0 +1,62 @@
+# This is the neoforge.mods.toml file. It contains the data relating to the loading of the mod.
+# The overall format is standard TOML format, v0.5.0.
+# Values between ${...} are expanded by the "generateModMetadata" Gradle task
+# from the properties declared in gradle.properties.
+
+# The license for the mod. This is mandatory metadata.
+license="${mod_license}"
+
+# A URL to refer people to when problems occur with this mod
+#issueTrackerURL="https://change.me.to.your.issue.tracker.example.invalid/" #optional
+
+# A list of mods - how many allowed here is determined by the individual mod loader
+[[mods]] #mandatory
+
+# The modid of the mod
+modId="${mod_id}" #mandatory
+
+# The version number of the mod
+version="${mod_version}" #mandatory
+
+# A display name for the mod
+displayName="${mod_name}" #mandatory
+
+# A URL for the "homepage" for this mod, displayed in the mod UI
+#displayURL="https://change.me.to.your.mods.homepage.example.invalid/" #optional
+
+# The authors of the mod, displayed in the mod UI (optional)
+authors="YannisSchmidt"
+
+# The description text for the mod (multi line!) (#mandatory)
+description='''
+MLG bateau 100 % automatique.
+
+Appuie sur 1 (pavé numérique) pendant une chute : le mod cherche un bateau
+dans ta hotbar, le sélectionne, le pose juste avant l'impact et monte dedans
+tout seul — sans aucune autre intervention.
+
+La touche est réassignable dans Options > Contrôles (catégorie Divers).
+Mod client uniquement : il n'est jamais chargé sur un serveur dédié.
+'''
+
+# A dependency - use the . to indicate dependency for a specific modid. Dependencies are optional.
+[[dependencies.${mod_id}]] #optional
+    # the modid of the dependency
+    modId="neoforge" #mandatory
+    # The type of the dependency. Can be one of "required", "optional", "incompatible" or "discouraged".
+    type="required" #mandatory
+    # The version range of the dependency
+    versionRange="[${neo_version},)" #mandatory
+    # An ordering relationship for the dependency.
+    ordering="NONE"
+    # Side this dependency is applied on - BOTH, CLIENT, or SERVER
+    side="CLIENT"
+
+# Here's another dependency
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    # This version range declares the current minecraft version as the only supported one
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="CLIENT"

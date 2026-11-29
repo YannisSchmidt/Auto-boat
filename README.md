@@ -1,6 +1,6 @@
-# Auto-boat — MLG bateau automatique (Forge 1.21.11)
+# Auto-boat — MLG bateau automatique (NeoForge 1.21.11)
 
-Mod **client** pour Minecraft Forge **1.21.11** qui fait un MLG bateau tout seul :
+Mod **client** pour Minecraft **NeoForge 1.21.11** (NeoForge 21.11.x) qui fait un MLG bateau tout seul :
 
 1. Tu appuies sur **1 (pavé numérique)** pendant une chute.
 2. Le mod cherche un **bateau dans ta hotbar** (bateau simple, bateau-coffre ou radeau) et **sélectionne son slot**.
@@ -11,13 +11,13 @@ Mod **client** pour Minecraft Forge **1.21.11** qui fait un MLG bateau tout seul
 
 ## Installation
 
-1. Installe [Forge 1.21.11](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.11.html) (61.2.4 ou plus récent).
+1. Installe [NeoForge 21.11.x pour Minecraft 1.21.11](https://neoforged.net/) (profil NeoForge dans le launcher).
 2. Copie `autoboat-1.0.0.jar` (dossier `build/libs` après compilation) dans `.minecraft/mods`.
-3. Lance le jeu. Le mod est **client-only** : inutile sur le serveur, il n'y sera jamais chargé et aucun serveur ne le refusera.
+3. Lance le jeu avec le profil NeoForge. Le mod est **client-only** (`@Mod(dist = Dist.CLIENT)`) : il n'est jamais chargé sur un serveur dédié et n'enregistre aucun paquet réseau, donc aucun serveur ne le refusera.
 
 ## Compilation
 
-Prérequis : **JDK 21+** et une connexion Internet (le premier build télécharge Minecraft, les mappings et Forge — c'est long, 5 à 15 min).
+Prérequis : **JDK 21+** et une connexion Internet (le premier build télécharge Minecraft, les mappings officiels + Parchment et NeoForge — c'est long, 5 à 15 min).
 
 ```bash
 ./gradlew build        # Windows : gradlew.bat build
@@ -47,7 +47,7 @@ Sécurité anti-gaspillage : une tentative de pose qui échoue (`PASS`/`FAIL`) n
 
 ### Limites physiques (honnêtes)
 
-Le mod place le bateau **le plus tôt possible** (dès que le sol est à portée) et monte dedans dès l'apparition de l'entité. Deux aller-retours réseau sont inévitables (pose → apparition → interaction), comme pour un humain :
+Le mod place le bateau **le plus tôt possible** (dès que le sol est à portée) et monte dedans dès l'apparition de l'entité. Deux allers-retours réseau sont inévitables (pose → apparition → interaction), comme pour un humain :
 
 - **Chute normale / sprint off a cliff (≤ ~30 m/s)** : fonctionne à tous les coups avec un ping correct (< ~150 ms).
 - **Vitesse terminale (~78 m/s) + ping élevé** : le sol arrive avant la réponse du serveur — aucun client (mod ou humain) ne peut faire mieux, la portée de placement est limitée à ~4,5 blocs par le serveur.
@@ -58,13 +58,15 @@ Messages d'état dans la barre d'action : `bateau sélectionné`, `bateau posé`
 
 ```
 src/main/java/com/yannisschmidt/autoboat/
-├── AutoBoat.java            # @Mod — point d'entrée (client uniquement)
-├── AutoBoatClient.java      # touche (KP_1) + écouteurs Forge (tick, connexion)
+├── AutoBoat.java            # @Mod(dist = CLIENT) + @EventBusSubscriber : touche KP_1, tick, (dé)connexion
 └── MlgBoatController.java   # machine à états : SEEK_GROUND → SEEK_BOAT → MOUNT
-src/main/resources/
-├── META-INF/mods.toml       # clientSideOnly=true, Forge ≥ 61, MC 1.21.11
-└── assets/autoboat/lang/    # fr_fr.json + en_us.json
+src/main/templates/META-INF/
+└── neoforge.mods.toml       # métadonnées (versions injectées depuis gradle.properties)
+src/main/resources/assets/autoboat/lang/
+├── fr_fr.json  └── en_us.json
 ```
+
+Versions épinglées dans `gradle.properties` : Minecraft `1.21.11`, NeoForge `21.11.48`, Parchment `2025.12.20`, ModDevGradle `2.0.149` (build.gradle), Gradle `9.2.1` (wrapper), Java 21.
 
 ## Licence
 

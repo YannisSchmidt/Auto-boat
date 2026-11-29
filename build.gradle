@@ -1,52 +1,79 @@
-// This is a minimal setup of a Forge mod workspace (ForgeGradle 7, Forge 1.21.11).
-// Based on the official Forge MDK for Minecraft 1.21.11.
-// https://github.com/MinecraftForge/MDKExamples
-
 plugins {
-    id 'java'
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
     id 'idea'
-    id 'eclipse'
-    id 'net.minecraftforge.gradle' version '[7.0.3,8)'
 }
 
-version = '1.0.0'
-group = 'com.yannisschmidt.autoboat'
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
 
-// Mojang ships Java 21 to end users in 1.20.5+, so your mod should target Java 21.
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+// Mojang ships Java 21 to end users in 1.21.11, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-minecraft {
-    mappings channel: 'official', version: '1.21.11'
+neoForge {
+    // Specify the version of NeoForge to use.
+    version = project.neo_version
+
+    // Nicer parameter names and javadoc on top of the official Mojang mappings.
+    // https://github.com/neoforged/ModDevGradle?tab=readme-ov-file#better-minecraft-parameter-names--javadoc-parchment
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
 
     runs {
-        configureEach {
-            workingDir = layout.projectDirectory.dir('run')
-
-            systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
-            systemProperty 'forge.enabledGameTestNamespaces', 'autoboat'
+        client {
+            client()
         }
+    }
 
-        register('client')
-
-        register('server') {
-            args '--nogui'
+    mods {
+        // define mod <-> source bindings
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
         }
     }
 }
 
-repositories {
-    minecraft.mavenizer(it) // In Kotlin, it = this
-    maven fg.forgeMaven
-    maven fg.minecraftLibsMaven
-    mavenCentral()
+// Expands the ${...} properties of src/main/templates/META-INF/neoforge.mods.toml
+// into the build output, so versions stay declared in gradle.properties only.
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
 }
-
-dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:1.21.11-61.2.4')
-    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.7'
-}
+// Include the output of "generateModMetadata" as an input directory for the build
+// this works with both building through Gradle and the IDE.
+sourceSets.main.resources.srcDir generateModMetadata
+// To avoid having to run "generateModMetadata" manually, make it run on every project reload
+neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
-    // Use the UTF-8 charset for Java compilation
-    options.encoding = 'UTF-8'
+    options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+// IDEA no longer automatically downloads sources/javadoc jars for dependencies.
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
 }
