@@ -1,0 +1,11 @@
+{
+  "key.autoboat.mlg": "Auto-Boat: MLG Boat",
+  "autoboat.message.armed": "Auto-Boat: boat selected (hotbar slot %s) — waiting for the ground…",
+  "autoboat.message.no_boat": "Auto-Boat: no boat in the hotbar!",
+  "autoboat.message.spectator": "Auto-Boat: not available in spectator mode.",
+  "autoboat.message.placed": "Auto-Boat: boat placed — mounting…",
+  "autoboat.message.success": "Auto-Boat: MLG successful!",
+  "autoboat.message.too_late": "Auto-Boat: too late, you hit the ground.",
+  "autoboat.message.failed": "Auto-Boat: MLG failed.",
+  "autoboat.message.aborted": "Auto-Boat: sequence cancelled."
+}
