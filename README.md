@@ -1,13 +1,15 @@
 # Auto-boat — MLG bateau automatique (NeoForge 1.21.11)
 
-Mod **client** pour Minecraft **NeoForge 1.21.11** (NeoForge 21.11.x) qui fait un MLG bateau tout seul :
+Mod **client** pour Minecraft **NeoForge 1.21.11** (NeoForge 21.11.x) qui fait un MLG bateau tout seul, **sans afficher aucun texte** :
 
 1. Tu appuies sur **1 (pavé numérique)** pendant une chute.
 2. Le mod cherche un **bateau dans ta hotbar** (bateau simple, bateau-coffre ou radeau) et **sélectionne son slot**.
-3. Dès que le sol entre en portée (~4,5 blocs), il **pose le bateau** juste avant l'impact — même si tu regardes droit devant : la visée est forcée vers le point d'atterrissage le temps d'un seul paquet, puis restaurée dans le même tick (aucun mouvement de caméra visible).
-4. Il **clique sur le bateau** (paquet d'interaction) et réessaie jusqu'à ce que le serveur confirme que tu es **dedans** — tu ne prends aucun dégât de chute.
+3. Il **pose le bateau au tick le plus tôt possible**, avant l'impact — même si tu regardes droit devant : la visée envoyée au serveur pointe vers le point d'atterrissage prévu, puis ta caméra est restaurée dans le même tick (aucun mouvement visible).
+4. Il **clique sur le bateau** (paquet d'interaction) et réessaie jusqu'à ce que le serveur confirme que tu es **dedans** — une fois passager, `LivingEntity.rideTick()` remet `fallDistance` à zéro chaque tick : **aucun dégât de chute**.
 
 **Aucune autre intervention** : pas besoin de viser, pas besoin de cliquer, ça marche même en maintenant sneak. Un second appui sur la touche annule la séquence. La touche est réassignable dans *Options → Contrôles* (catégorie « Divers »).
+
+Aucun message n'est jamais affiché (ni chat, ni barre d'action) : le mod est totalement silencieux, y compris quand il n'y a pas de bateau dans la hotbar.
 
 ## Installation
 
@@ -38,32 +40,42 @@ Le mod n'envoie **que les paquets qu'un vrai joueur enverrait** :
 | Étape | Mécanisme vanilla utilisé |
 |---|---|
 | Sélection du slot | `Inventory.setSelectedSlot` + `ServerboundSetCarriedItemPacket` (envoyé par `MultiPlayerGameMode`) |
-| Pose du bateau | `MultiPlayerGameMode.useItem` → `ServerboundUseItemPacket` (prédiction client + raycast serveur identiques au clic droit) ; la rotation embarquée dans le paquet vise le sol sous/-devant le joueur |
-| Anticipation | Si tu dérides en tombant, le point d'atterrissage est calculé (chute accélérée à 0,08 bloc/tick²) et visé, tant qu'il reste à portée |
-| Montage | `ServerboundInteractPacket` avec `usingSecondaryAction=false` — le serveur applique cet état avant `AbstractBoat.interact`, donc **le sneak ne bloque pas le montage** |
-| Détection du bateau | Le mod attend l'entité `AbstractBoat` près du point de pose prévu (ou sous le joueur) avant de cliquer, et renvoie le paquet tous les 2 ticks jusqu'à confirmation (`isPassenger`) |
+| Pose du bateau | `MultiPlayerGameMode.useItem` → `ServerboundUseItemPacket` ; la rotation du paquet (snappée par le serveur via `absSnapRotationTo`) vise le point d'atterrissage prévu |
+| Anticipation | Chute accélérée à 0,08 bloc/tick² : dérive horizontale + gravité prises en compte pour viser là où tu vas arriver, et non là où tu es |
+| Montage | `ServerboundInteractPacket` avec `usingSecondaryAction=false` — le serveur applique cet état avant `AbstractBoat.interact` / `Entity.canRide`, donc **le sneak ne bloque pas le montage** |
+| Détection du bateau | Dès qu'une entité `AbstractBoat` vide apparaît près du point de pose (ou sous le joueur), le paquet d'interaction part **dans le même tick**, puis chaque tick jusqu'à `isPassenger` |
 
-Sécurité anti-gaspillage : une tentative de pose qui échoue (`PASS`/`FAIL`) ne consomme rien et est rejouée au tick suivant ; seul un `SUCCESS` arrête les tentatives — impossible de poser deux bateaux pour un seul MLG.
+### Le point clé : ne jamais se fier à la prédiction client
+
+`MultiPlayerGameMode.useItem` rejoue `BoatItem.use` côté client (prédiction) **puis** envoie le paquet. Le résultat client n'est pas une confirmation : le serveur refait son propre raycast depuis **sa** position du joueur, qui a du retard — donc **plus haut** en pleine chute. Quand le client peut déjà viser le sol, le serveur ne le peut pas encore et répond `PASS` : c'est exactement ce qui faisait rater le MLG au-delà d'une dizaine de blocs.
+
+Le mod corrige ça de deux façons :
+
+- **Visée depuis la position serveur estimée** : `œil − vitesse × lag`, avec `lag` déduit du ping mesuré (`PlayerInfo.getLatency()`, soit `ping/100 + 1` tick, borné à 1–8 ticks). Le bateau est ainsi posé au **premier tick où le serveur en est géométriquement capable**, et non un ou plusieurs ticks plus tard. Repli sur la position client si l'estimation est à côté.
+- **Confirmation par l'entité, pas par le résultat client** : tant qu'aucun bateau n'est apparu, le mod renvoie une tentative chaque tick. Un échec serveur ne coûte rien — `BoatItem.use` ne consomme l'objet que sur le chemin du spawn réussi (`PASS`/`FAIL` = zéro consommation), et un second bateau au même endroit échouerait sur `noCollision` : **impossible de gaspiller deux bateaux**.
+
+Garde-fous : plafonds de paquets par chute, abandon silencieux dès que le sol est touché, remise à zéro à chaque connexion/déconnexion.
 
 ### Limites physiques (honnêtes)
 
-Le mod place le bateau **le plus tôt possible** (dès que le sol est à portée) et monte dedans dès l'apparition de l'entité. Deux allers-retours réseau sont inévitables (pose → apparition → interaction), comme pour un humain :
+Une fois le bateau posé côté serveur, il faut encore : le broadcast de l'entité jusqu'au client (~ping/2), puis notre paquet d'interaction jusqu'au serveur (~ping/2), avant que le serveur ne nous monte à bord. Ce budget (~ping + 1 à 2 ticks) est incompressible — aucun client, mod ou humain, ne peut faire mieux, la portée de placement étant limitée à `blockInteractionRange` (~4,5 blocs) **par le serveur**. Concrètement :
 
-- **Chute normale / sprint off a cliff (≤ ~30 m/s)** : fonctionne à tous les coups avec un ping correct (< ~150 ms).
-- **Vitesse terminale (~78 m/s) + ping élevé** : le sol arrive avant la réponse du serveur — aucun client (mod ou humain) ne peut faire mieux, la portée de placement est limitée à ~4,5 blocs par le serveur.
+- **Jusqu'à ~2,9 blocs au-dessus du sol au moment de la pose** (limite imposée par la portée), le temps restant avant l'impact est de `2,88 / vitesse` ticks : ~2,3 ticks à 10 blocs de chute, ~1,6 à 20 blocs, ~1,1 à 40 blocs.
+- **Ping faible (solo/LAN/serveur proche)** : le MLG passe sur des chutes bien plus hautes qu'avant, la pose intervenant désormais dès que le serveur le peut.
+- **Vitesse terminale (~78 m/s) + ping élevé** : l'impact arrive avant que le montage ne soit confirmé — limite physique, pas un bug du mod.
 
-Messages d'état dans la barre d'action : `bateau sélectionné`, `bateau posé`, `MLG réussi !`, `trop tard`, etc.
+À noter : atterrir **sur** le bateau sans monter dedans ne protège pas — la collision d'entité met `onGround` et `checkFallDamage` applique les dégâts du bloc porteur. D'où l'insistance sur le montage.
 
 ## Structure
 
 ```
 src/main/java/com/yannisschmidt/autoboat/
 ├── AutoBoat.java            # @Mod(dist = CLIENT) + @EventBusSubscriber : touche KP_1, tick, (dé)connexion
-└── MlgBoatController.java   # machine à états : SEEK_GROUND → SEEK_BOAT → MOUNT
+└── MlgBoatController.java   # machine à états : FALLING ⇄ MOUNT, visée serveur, zéro message
 src/main/templates/META-INF/
 └── neoforge.mods.toml       # métadonnées (versions injectées depuis gradle.properties)
 src/main/resources/assets/autoboat/lang/
-├── fr_fr.json  └── en_us.json
+├── fr_fr.json  └── en_us.json   # uniquement le nom de la touche dans le menu des contrôles
 ```
 
 Versions épinglées dans `gradle.properties` : Minecraft `1.21.11`, NeoForge `21.11.48`, Parchment `2025.12.20`, ModDevGradle `2.0.149` (build.gradle), Gradle `9.2.1` (wrapper), Java 21.

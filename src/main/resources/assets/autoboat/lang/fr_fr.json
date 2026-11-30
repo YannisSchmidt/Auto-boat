@@ -1,11 +1,3 @@
 {
-  "key.autoboat.mlg": "Auto-Boat : MLG Bateau",
-  "autoboat.message.armed": "Auto-Boat : bateau sélectionné (slot %s) — en attente du sol…",
-  "autoboat.message.no_boat": "Auto-Boat : aucun bateau dans la hotbar !",
-  "autoboat.message.spectator": "Auto-Boat : indisponible en mode spectateur.",
-  "autoboat.message.placed": "Auto-Boat : bateau posé — montage en cours…",
-  "autoboat.message.success": "Auto-Boat : MLG réussi !",
-  "autoboat.message.too_late": "Auto-Boat : trop tard, tu as touché le sol.",
-  "autoboat.message.failed": "Auto-Boat : MLG échoué.",
-  "autoboat.message.aborted": "Auto-Boat : séquence annulée."
+  "key.autoboat.mlg": "Auto-Boat : MLG Bateau"
 }
