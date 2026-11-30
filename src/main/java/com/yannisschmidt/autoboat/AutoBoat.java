@@ -16,12 +16,17 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>Appui sur {@code 1} (pavé numérique) pendant une chute :
  * <ol>
- *   <li>cherche un bateau dans la hotbar et sélectionne son slot ;</li>
+ *   <li>sélectionne le 8e slot de la hotbar, où se trouve le bateau
+ *       (repli silencieux sur un parcours de la hotbar s'il n'y est pas) ;</li>
  *   <li>dès que le sol entre dans la portée de placement, pose le bateau
  *       juste avant l'impact ;</li>
- *   <li>clique sur le bateau (paquet d'interaction) pour monter dedans
- *       avant de toucher le sol.</li>
+ *   <li>monte dedans : un paquet d'interaction à <b>ID prédit</b> part dans le
+ *       même tick que la pose (le serveur monte le joueur immédiatement, quelle
+ *       que soit la hauteur), et le vrai ID prend le relais dès que le bateau
+ *       apparaît côté client.</li>
  * </ol>
+ *
+ * <p>Voir {@link MlgBoatController} pour le détail du mécanisme et des limites.
  *
  * <p>Le mod est purement client : {@code @Mod(dist = Dist.CLIENT)} empêche son
  * chargement sur un serveur dédié, et il n'enregistre aucun paquet réseau —
@@ -68,15 +73,18 @@ public final class AutoBoat {
         CONTROLLER.tick(mc);
     }
 
-    /** Connexion : rien ne doit rester armé d'un monde/serveur précédent. */
+    /**
+     * Connexion : rien ne doit rester armé d'un monde/serveur précédent, et le
+     * décalage d'ID appris sur l'ancien serveur n'a plus de sens.
+     */
     @SubscribeEvent
     static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
-        CONTROLLER.reset();
+        CONTROLLER.onConnectionChanged();
     }
 
     /** Déconnexion (ou création d'un monde intégré) : on remet tout à zéro. */
     @SubscribeEvent
     static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        CONTROLLER.reset();
+        CONTROLLER.onConnectionChanged();
     }
 }
